@@ -15,20 +15,39 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # The hosts that developers use without the container: Linux, Windows and
+    # macOS run the same lockfile install and the same checks.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Every file is checked out with LF line endings
+        # .gitattributes decides, whatever core.autocrlf says on this machine.
+        run: |
+          wrong=$(git ls-files --eol | grep -Ev '^i/(lf|none|-text) +w/(lf|none|-text) ' || true)
+          if [ -n "$wrong" ]; then
+            printf '%s\n' "$wrong"
+            exit 1
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run check
       - run: npm audit --audit-level=low
+        if: matrix.os == 'ubuntu-latest'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.os == 'ubuntu-latest'
         with:
           name: coverage
           path: coverage/
@@ -36,12 +55,24 @@ jobs:
           retention-days: 7
 
   devcontainer:
-    runs-on: ubuntu-latest
+    # Both architectures that developers use: amd64, and arm64 (Apple silicon
+    # Macs run the arm64 image). Each is built and checked on its own runner.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The apt signing key of the GitHub CLI is the reviewed one
+        run: sha256sum -c .devcontainer/apt/SHA256SUMS
       - uses: devcontainers/ci@513af61f4de4f75d37e4438f184ba4358f0fc1ca # v0.3
         with:
           push: never
@@ -50,3 +81,13 @@ jobs:
             npm run check
             npm run check:runtime -- --headers
             npm audit --audit-level=low
+            test "$(id -un)" = node
+            git --version
+            gh --version
+            test "$(git config --system init.defaultBranch)" = main
+            test -w /commandhistory
+            ssh-keygen -lf /etc/ssh/ssh_known_hosts > /tmp/github-fingerprints
+            grep -qF 'SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU' /tmp/github-fingerprints
+            grep -qF 'SHA256:p2QAMXNIC1TJYWeIOttrVc98/R1BUFWu3/LiyKgUfQM' /tmp/github-fingerprints
+            grep -qF 'SHA256:uNiVztksCsDhcc0u9e8BujQXVUpKZIDTMczCvj3tD2s' /tmp/github-fingerprints
+            test "$(wc -l < /tmp/github-fingerprints)" = 3

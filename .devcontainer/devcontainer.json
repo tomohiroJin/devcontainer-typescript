@@ -4,10 +4,31 @@
     "dockerfile": "Dockerfile"
   },
   "remoteUser": "node",
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "4gb"
+  },
+  "mounts": [
+    "source=devcontainer-typescript-history-${devcontainerId},target=/commandhistory,type=volume"
+  ],
+  "containerEnv": {
+    "TZ": "${localEnv:TZ:Asia/Tokyo}"
+  },
   "updateContentCommand": "npm ci",
   "customizations": {
     "vscode": {
-      "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "vitest.explorer"]
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "vitest.explorer",
+        "ms-vsliveshare.vsliveshare"
+      ],
+      "settings": {
+        "liveshare.guestApprovalRequired": true
+      }
+    },
+    "codespaces": {
+      "openFiles": ["README.md"]
     }
   }
 }
