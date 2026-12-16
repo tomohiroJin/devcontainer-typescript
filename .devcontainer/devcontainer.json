@@ -8,6 +8,12 @@
     "cpus": 2,
     "memory": "4gb"
   },
+  "mounts": [
+    "source=devcontainer-typescript-history-${devcontainerId},target=/commandhistory,type=volume"
+  ],
+  "containerEnv": {
+    "TZ": "${localEnv:TZ:Asia/Tokyo}"
+  },
   "updateContentCommand": "npm ci",
   "customizations": {
     "vscode": {
